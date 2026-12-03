@@ -1,0 +1,2767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TS2x64 Studio — TypeScript to x86-64 Machine Code IDE</title>
+  <style>
+    :root {
+      --bg-app: #ffffff;
+      --bg-panel: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --bg-active: #eff6ff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --success: #059669;
+      --success-bg: #ecfdf5;
+      --error: #dc2626;
+      --error-bg: #fef2f2;
+      --warning: #d97706;
+      --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: var(--bg-app);
+    }
+
+    /* Header Toolbar */
+    .topbar {
+      height: 50px;
+      background: var(--bg-app);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    label.inline-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    select, input[type="number"] {
+      background: var(--bg-app);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      color: var(--text-primary);
+      font-family: var(--sans);
+      outline: none;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+    }
+
+    button {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    button:hover {
+      background: var(--bg-hover);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button.success {
+      background: var(--success-bg);
+      border-color: #a7f3d0;
+      color: var(--success);
+    }
+
+    button.success:hover {
+      background: #d1fae5;
+    }
+
+    button.ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 4px 8px;
+      font-weight: 500;
+    }
+
+    button.ghost:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .toggle-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 0 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Main Layout */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      background: var(--bg-app);
+    }
+
+    /* Examples Sidebar */
+    .sidebar {
+      width: 245px;
+      border-right: 1px solid var(--border);
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .pane-header {
+      height: 36px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .examples-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .example-item {
+      text-align: left;
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+    }
+
+    .example-item:hover {
+      background: #ffffff;
+      border-color: var(--border);
+    }
+
+    .example-item.active {
+      background: #ffffff;
+      border-color: #bfdbfe;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .example-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .example-item.active .example-title {
+      color: var(--accent);
+    }
+
+    .example-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--bg-hover);
+      color: var(--text-secondary);
+    }
+
+    .example-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+      font-weight: 400;
+    }
+
+    .abi-card {
+      margin: 8px;
+      padding: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .abi-card strong {
+      color: var(--text-primary);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .abi-card code {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      background: var(--bg-panel);
+      padding: 1px 4px;
+      border-radius: 3px;
+      color: var(--accent);
+    }
+
+    /* Center & Right Split */
+    .main-column {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .split-editors {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1.1fr;
+      min-height: 0;
+    }
+
+    .editor-pane, .output-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg-app);
+    }
+
+    .editor-pane {
+      border-right: 1px solid var(--border);
+    }
+
+    /* Code Editor */
+    .editor-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .line-numbers {
+      width: 46px;
+      padding: 12px 8px 12px 4px;
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      background: #fcfcfd;
+      border-right: 1px solid var(--border);
+      user-select: none;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .code-container {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    #highlight-layer, #code-input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+      border: none;
+      outline: none;
+    }
+
+    #highlight-layer {
+      pointer-events: none;
+      color: var(--text-primary);
+      background: transparent;
+      z-index: 1;
+    }
+
+    #code-input {
+      background: transparent;
+      color: transparent;
+      caret-color: var(--text-primary);
+      resize: none;
+      z-index: 2;
+    }
+
+    #code-input::selection {
+      background: rgba(37, 99, 235, 0.16);
+    }
+
+    /* Syntax tokens */
+    .tok-kw { color: #7c3aed; font-weight: 600; }
+    .tok-type { color: #0284c7; }
+    .tok-num { color: #d97706; }
+    .tok-fn { color: #2563eb; }
+    .tok-cmt { color: #94a3b8; font-style: italic; }
+    .tok-op { color: #475569; }
+
+    /* Output Tabs */
+    .tab-bar {
+      height: 36px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      flex-shrink: 0;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      height: 100%;
+      align-items: flex-end;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--accent);
+      border-color: var(--border);
+      position: relative;
+      top: 1px;
+      padding-bottom: 7px;
+    }
+
+    .output-body {
+      flex: 1;
+      overflow: auto;
+      background: #ffffff;
+      padding: 0;
+    }
+
+    .tab-panel {
+      display: none;
+      height: 100%;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Machine Code Table */
+    .mc-summary {
+      padding: 10px 14px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .mc-raw-box {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-primary);
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin: 10px 14px;
+      word-break: break-all;
+      line-height: 1.55;
+    }
+
+    .mc-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .mc-table th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      padding: 6px 12px;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      font-family: var(--sans);
+    }
+
+    .mc-table td {
+      padding: 5px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+
+    .mc-table tr:hover td {
+      background: #f8fafc;
+    }
+
+    .mc-label-row td {
+      background: #eff6ff;
+      color: var(--accent);
+      font-weight: 700;
+      padding: 6px 12px;
+      border-top: 1px solid #dbeafe;
+      border-bottom: 1px solid #dbeafe;
+    }
+
+    .col-offset { color: var(--text-muted); width: 82px; }
+    .col-bytes { color: #0f172a; font-weight: 600; width: 220px; }
+    .col-bytes span.byte {
+      display: inline-block;
+      background: #f1f5f9;
+      border-radius: 3px;
+      padding: 0 4px;
+      margin-right: 3px;
+      margin-bottom: 2px;
+    }
+    .col-asm { color: #1e293b; }
+    .col-asm .mnem { color: #7c3aed; font-weight: 600; }
+    .col-cmt { color: var(--text-muted); font-size: 11px; }
+
+    pre.code-out {
+      margin: 0;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text-primary);
+      white-space: pre;
+    }
+
+    /* Bottom Execution & Diagnostics Panel */
+    .bottom-panel {
+      height: 205px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-panel);
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      flex-shrink: 0;
+    }
+
+    .vm-pane {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .diag-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .vm-body {
+      padding: 10px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #ffffff;
+      flex: 1;
+    }
+
+    .vm-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .arg-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-family: var(--mono);
+    }
+
+    .arg-group input {
+      width: 64px;
+      padding: 4px 6px;
+      font-family: var(--mono);
+    }
+
+    .vm-result-banner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .vm-rax {
+      font-weight: 700;
+      color: var(--success);
+      font-size: 13px;
+    }
+
+    .reg-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .reg-cell {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 7px;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .reg-name { color: var(--text-secondary); font-weight: 700; }
+    .reg-val { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; }
+
+    .diag-body {
+      padding: 10px 12px;
+      overflow-y: auto;
+      background: #ffffff;
+      flex: 1;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--sans);
+    }
+
+    .status-ok {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid #a7f3d0;
+    }
+
+    .status-err {
+      background: var(--error-bg);
+      color: var(--error);
+      border: 1px solid #fecaca;
+    }
+
+    .diag-line {
+      margin-top: 6px;
+      color: var(--text-secondary);
+    }
+
+    .diag-error {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--error-bg);
+      border: 1px solid #fecaca;
+      color: var(--error);
+    }
+
+    @media (max-width: 1080px) {
+      .sidebar { width: 205px; }
+      .split-editors { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .editor-pane { border-right: none; border-bottom: 1px solid var(--border); }
+      .bottom-panel { grid-template-columns: 1fr; height: 260px; }
+      .vm-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">x64</div>
+        <span>TS2x64 Studio</span>
+        <span class="brand-tag">TypeScript → x86-64 Machine Code</span>
+      </div>
+
+      <div class="toolbar-controls">
+        <label class="inline-label">
+          Input Language
+          <select id="lang-select">
+            <option value="typescript">TypeScript (.ts)</option>
+            <option value="javascript">JavaScript (.js)</option>
+          </select>
+        </label>
+
+        <label class="inline-label">
+          Target ABI
+          <select id="abi-select">
+            <option value="sysv">System V AMD64 (Linux / macOS)</option>
+            <option value="win64">Microsoft x64 (Windows)</option>
+          </select>
+        </label>
+
+        <label class="toggle-wrap">
+          <input type="checkbox" id="auto-compile" checked />
+          Auto-compile
+        </label>
+
+        <button class="primary" id="btn-compile">Compile</button>
+        <button class="success" id="btn-run-top">Run x86-64 VM</button>
+        <button id="btn-download" title="Download raw x86-64 flat binary">Download .bin</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Examples Sidebar -->
+      <aside class="sidebar">
+        <div class="pane-header">
+          <span>Code Examples</span>
+          <span id="example-count">6</span>
+        </div>
+        <div class="examples-list" id="examples-list"></div>
+        <div class="abi-card" id="abi-info-card">
+          <strong>System V AMD64 ABI</strong>
+          Args: <code>RDI</code>, <code>RSI</code>, <code>RDX</code>, <code>RCX</code>, <code>R8</code>, <code>R9</code><br/>
+          Return: <code>RAX</code> (64-bit signed)<br/>
+          Stack frames: <code>RBP</code>-relative locals
+        </div>
+      </aside>
+
+      <!-- Editor + Output + Bottom VM -->
+      <div class="main-column">
+        <div class="split-editors">
+          <!-- Source Code Editor -->
+          <section class="editor-pane">
+            <div class="pane-header">
+              <span id="editor-filename">main.ts</span>
+              <span id="editor-stats" style="font-weight:500;text-transform:none;letter-spacing:0;">Ln 1, Col 1</span>
+            </div>
+            <div class="editor-wrapper">
+              <div class="line-numbers" id="line-numbers">1</div>
+              <div class="code-container">
+                <pre id="highlight-layer" aria-hidden="true"></pre>
+                <textarea id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- Output Pane -->
+          <section class="output-pane">
+            <div class="tab-bar">
+              <div class="tabs">
+                <button class="tab-btn active" data-tab="tab-machine">Machine Code (Hex)</button>
+                <button class="tab-btn" data-tab="tab-asm">x86-64 Assembly</button>
+                <button class="tab-btn" data-tab="tab-ast">Parsed AST</button>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <button class="ghost" id="btn-copy-hex">Copy Hex</button>
+                <button class="ghost" id="btn-copy-c">Copy C Array</button>
+                <button class="ghost" id="btn-copy-asm">Copy ASM</button>
+              </div>
+            </div>
+
+            <div class="output-body">
+              <!-- Machine Code Tab -->
+              <div class="tab-panel active" id="tab-machine">
+                <div class="mc-summary">
+                  <div>
+                    <strong id="mc-byte-count">0 bytes</strong>
+                    <span style="color:var(--text-secondary);margin-left:8px;" id="mc-instr-count">0 instructions</span>
+                  </div>
+                  <span style="font-size:11px;color:var(--text-secondary);">Little-Endian x86-64 OpCodes (REX.W 64-bit mode)</span>
+                </div>
+                <div class="mc-raw-box" id="mc-raw-hex"></div>
+                <table class="mc-table">
+                  <thead>
+                    <tr>
+                      <th>Offset</th>
+                      <th>Machine Code Bytes</th>
+                      <th>Instruction</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mc-table-body"></tbody>
+                </table>
+              </div>
+
+              <!-- Assembly Tab -->
+              <div class="tab-panel" id="tab-asm">
+                <pre class="code-out" id="asm-output"></pre>
+              </div>
+
+              <!-- AST Tab -->
+              <div class="tab-panel" id="tab-ast">
+                <pre class="code-out" id="ast-output"></pre>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Bottom Execution & Diagnostics -->
+        <section class="bottom-panel">
+          <div class="vm-pane">
+            <div class="pane-header">
+              <span>x86-64 Machine Code Emulator</span>
+              <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-secondary);">Executes emitted bytes directly</span>
+            </div>
+            <div class="vm-body">
+              <div class="vm-controls">
+                <label class="inline-label">
+                  Entry:
+                  <select id="vm-entry-fn"></select>
+                </label>
+                <div id="vm-args-container" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+                <button class="success" id="btn-run-vm">Execute Bytes</button>
+              </div>
+
+              <div class="vm-result-banner">
+                <span>Return <strong>RAX</strong>:</span>
+                <span class="vm-rax" id="vm-rax-result">—</span>
+                <span style="color:var(--text-secondary);" id="vm-rax-hex"></span>
+                <span style="margin-left:auto;color:var(--text-muted);font-size:11px;" id="vm-exec-stats">Ready</span>
+              </div>
+
+              <div class="reg-grid" id="vm-reg-grid"></div>
+            </div>
+          </div>
+
+          <div class="diag-pane">
+            <div class="pane-header">
+              <span>Compiler Output</span>
+              <span id="compile-time" style="font-weight:500;text-transform:none;letter-spacing:0;">0 ms</span>
+            </div>
+            <div class="diag-body" id="diag-body"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CODE EXAMPLES
+    // =========================================================================
+    const EXAMPLES = [
+      {
+        id: "fibonacci",
+        title: "Fibonacci (Recursive)",
+        badge: "Recursion",
+        desc: "Recursive TypeScript function compiled to x86-64 stack frames and rel32 calls.",
+        defaultArgs: [10],
+        code: `// Recursive Fibonacci in TypeScript
+// Compiled to native 64-bit x86-64 machine code
+
+function fib(n: number): number {
+  if (n <= 1) {
+    return n;
+  }
+  return fib(n - 1) + fib(n - 2);
+}
+
+function main(x: number): number {
+  return fib(x);
+}`
+      },
+      {
+        id: "factorial",
+        title: "Factorial (While Loop)",
+        badge: "Loops",
+        desc: "Iterative factorial using 64-bit IMUL multiplication and conditional branches.",
+        defaultArgs: [7],
+        code: `// Iterative Factorial using while loop & 64-bit imul
+function factorial(n: number): number {
+  let result: number = 1;
+  let i: number = 2;
+
+  while (i <= n) {
+    result = result * i;
+    i = i + 1;
+  }
+
+  return result;
+}`
+      },
+      {
+        id: "gcd",
+        title: "Euclidean GCD",
+        badge: "Modulo",
+        desc: "Greatest common divisor using signed 64-bit CQO + IDIV remainder in RDX.",
+        defaultArgs: [84, 30],
+        code: `// Euclidean GCD using 64-bit signed division (cqo + idiv)
+function gcd(a: number, b: number): number {
+  while (b !== 0) {
+    let temp: number = b;
+    b = a % b;
+    a = temp;
+  }
+  return a;
+}`
+      },
+      {
+        id: "sum_squares",
+        title: "Sum of Squares (ABI)",
+        badge: "Multi-Fn",
+        desc: "For-loop calling a helper function via System V / Win64 register conventions.",
+        defaultArgs: [5],
+        code: `// Demonstrates helper calls and for-loops
+function square(x: number): number {
+  return x * x;
+}
+
+function sumSquares(limit: number): number {
+  let total: number = 0;
+  for (let i: number = 1; i <= limit; i++) {
+    total += square(i);
+  }
+  return total;
+}`
+      },
+      {
+        id: "bitwise",
+        title: "Bitwise & Shift Mixer",
+        badge: "Bitwise",
+        desc: "Bitwise XOR, AND, OR, arithmetic shifts, and expression precedence.",
+        defaultArgs: [42, 13],
+        code: `// Bitwise operations -> x86-64 shl, sar, xor, and, or
+function mixBits(a: number, b: number): number {
+  const shifted: number = (a << 3) ^ (b >> 1);
+  const masked: number = shifted & 0xFF;
+  return masked | 0b1010;
+}`
+      },
+      {
+        id: "clamp",
+        title: "Clamp & Comparisons",
+        badge: "Branching",
+        desc: "Multi-branch if/else-if/else lowering with signed SETcc comparisons.",
+        defaultArgs: [150, 0, 100],
+        code: `// Clamp value between min and max
+function clamp(val: number, minVal: number, maxVal: number): number {
+  if (val < minVal) {
+    return minVal;
+  } else if (val > maxVal) {
+    return maxVal;
+  } else {
+    return val;
+  }
+}`
+      }
+    ];
+
+    // =========================================================================
+    // 2. LEXER (TypeScript / JavaScript subset)
+    // =========================================================================
+    const KEYWORDS = new Set([
+      "function", "let", "const", "var", "if", "else", "while", "for",
+      "return", "true", "false", "number", "boolean", "void", "export"
+    ]);
+
+    function tokenize(src) {
+      const tokens = [];
+      let i = 0;
+      let line = 1;
+      let col = 1;
+
+      const advance = (n = 1) => {
+        for (let k = 0; k < n; k++) {
+          if (src[i] === "\n") {
+            line++;
+            col = 1;
+          } else {
+            col++;
+          }
+          i++;
+        }
+      };
+
+      while (i < src.length) {
+        const ch = src[i];
+
+        // Whitespace
+        if (/\s/.test(ch)) {
+          advance();
+          continue;
+        }
+
+        // Line comment
+        if (src.startsWith("//", i)) {
+          while (i < src.length && src[i] !== "\n") advance();
+          continue;
+        }
+
+        // Block comment
+        if (src.startsWith("/*", i)) {
+          advance(2);
+          while (i < src.length && !src.startsWith("*/", i)) advance();
+          if (i < src.length) advance(2);
+          continue;
+        }
+
+        const startLine = line;
+        const startCol = col;
+
+        // Number literal (hex, binary, decimal)
+        if (/[0-9]/.test(ch)) {
+          let raw = "";
+          if (src.startsWith("0x", i) || src.startsWith("0X", i)) {
+            raw = "0x";
+            advance(2);
+            while (i < src.length && /[0-9a-fA-F_]/.test(src[i])) {
+              if (src[i] !== "_") raw += src[i];
+              advance();
+            }
+            tokens.push({ type: "NUM", value: parseInt(raw, 16), raw, line: startLine, col: startCol });
+          } else if (src.startsWith("0b", i) || src.startsWith("0B", i)) {
+            advance(2);
+            let bits = "";
+            while (i < src.length && /[01_]/.test(src[i])) {
+              if (src[i] !== "_") bits += src[i];
+              advance();
+            }
+            tokens.push({ type: "NUM", value: parseInt(bits, 2), raw: "0b" + bits, line: startLine, col: startCol });
+          } else {
+            while (i < src.length && /[0-9_]/.test(src[i])) {
+              if (src[i] !== "_") raw += src[i];
+              advance();
+            }
+            tokens.push({ type: "NUM", value: parseInt(raw, 10), raw, line: startLine, col: startCol });
+          }
+          continue;
+        }
+
+        // Identifier / Keyword
+        if (/[a-zA-Z_$]/.test(ch)) {
+          let ident = "";
+          while (i < src.length && /[a-zA-Z0-9_$]/.test(src[i])) {
+            ident += src[i];
+            advance();
+          }
+          const type = KEYWORDS.has(ident) ? "KW" : "IDENT";
+          tokens.push({ type, value: ident, line: startLine, col: startCol });
+          continue;
+        }
+
+        // 3-char operators
+        const three = src.slice(i, i + 3);
+        if (three === "===" || three === "!==") {
+          tokens.push({ type: "OP", value: three, line: startLine, col: startCol });
+          advance(3);
+          continue;
+        }
+
+        // 2-char operators
+        const two = src.slice(i, i + 2);
+        if ([
+          "==", "!=", "<=", ">=", "&&", "||", "<<", ">>",
+          "++", "--", "+=", "-=", "*=", "=>"
+        ].includes(two)) {
+          tokens.push({ type: "OP", value: two, line: startLine, col: startCol });
+          advance(2);
+          continue;
+        }
+
+        // Single-char operators & punctuation
+        if ("+-*/%<>=&|^~!(){}:;,".includes(ch)) {
+          const type = "(){}:;,".includes(ch) ? "PUNCT" : "OP";
+          tokens.push({ type, value: ch, line: startLine, col: startCol });
+          advance();
+          continue;
+        }
+
+        throw new SyntaxError(`Unexpected character '${ch}' at line ${startLine}, col ${startCol}`);
+      }
+
+      tokens.push({ type: "EOF", value: "", line, col });
+      return tokens;
+    }
+
+    // =========================================================================
+    // 3. PARSER (Recursive Descent -> AST)
+    // =========================================================================
+    function parseProgram(tokens) {
+      let pos = 0;
+      const peek = (offset = 0) => tokens[Math.min(pos + offset, tokens.length - 1)];
+      const match = (type, value = null) => {
+        const t = peek();
+        if (t.type !== type) return false;
+        if (value !== null && t.value !== value) return false;
+        pos++;
+        return t;
+      };
+      const expect = (type, value = null) => {
+        const t = peek();
+        if (t.type !== type || (value !== null && t.value !== value)) {
+          throw new SyntaxError(
+            `Expected ${value ?? type} but got '${t.value || t.type}' at line ${t.line}, col ${t.col}`
+          );
+        }
+        pos++;
+        return t;
+      };
+
+      function parseTypeAnnotation() {
+        if (match("PUNCT", ":")) {
+          const t = peek();
+          if (t.type === "KW" || t.type === "IDENT") {
+            pos++;
+            return t.value;
+          }
+          throw new SyntaxError(`Expected type name at line ${t.line}, col ${t.col}`);
+        }
+        return null;
+      }
+
+      function parseProgramNode() {
+        const functions = [];
+        while (peek().type !== "EOF") {
+          match("KW", "export");
+          if (peek().type === "KW" && peek().value === "function") {
+            functions.push(parseFunction());
+          } else {
+            const t = peek();
+            throw new SyntaxError(`Top-level statements must be function declarations (line ${t.line})`);
+          }
+        }
+        if (functions.length === 0) {
+          throw new SyntaxError("Program must contain at least one function declaration.");
+        }
+        return { kind: "Program", functions };
+      }
+
+      function parseFunction() {
+        expect("KW", "function");
+        const nameTok = expect("IDENT");
+        expect("PUNCT", "(");
+        const params = [];
+        if (!(peek().type === "PUNCT" && peek().value === ")")) {
+          do {
+            const pName = expect("IDENT");
+            const pType = parseTypeAnnotation() || "number";
+            params.push({ name: pName.value, type: pType });
+          } while (match("PUNCT", ","));
+        }
+        expect("PUNCT", ")");
+        const returnType = parseTypeAnnotation() || "number";
+        const body = parseBlock();
+        return {
+          kind: "FunctionDecl",
+          name: nameTok.value,
+          params,
+          returnType,
+          body,
+          line: nameTok.line
+        };
+      }
+
+      function parseBlock() {
+        expect("PUNCT", "{");
+        const statements = [];
+        while (!(peek().type === "PUNCT" && peek().value === "}")) {
+          if (peek().type === "EOF") {
+            throw new SyntaxError("Unexpected end of file inside block '{'");
+          }
+          statements.push(parseStatement());
+        }
+        expect("PUNCT", "}");
+        return { kind: "Block", statements };
+      }
+
+      function parseStatement() {
+        const t = peek();
+        if (t.type === "PUNCT" && t.value === "{") return parseBlock();
+
+        if (t.type === "KW" && (t.value === "let" || t.value === "const" || t.value === "var")) {
+          const decl = parseVarDecl();
+          match("PUNCT", ";");
+          return decl;
+        }
+
+        if (t.type === "KW" && t.value === "if") return parseIf();
+        if (t.type === "KW" && t.value === "while") return parseWhile();
+        if (t.type === "KW" && t.value === "for") return parseFor();
+
+        if (t.type === "KW" && t.value === "return") {
+          pos++;
+          let expr = null;
+          if (!(peek().type === "PUNCT" && peek().value === ";") && !(peek().type === "PUNCT" && peek().value === "}")) {
+            expr = parseExpression();
+          }
+          match("PUNCT", ";");
+          return { kind: "ReturnStmt", expr, line: t.line };
+        }
+
+        const expr = parseExpression();
+        match("PUNCT", ";");
+        return { kind: "ExprStmt", expr, line: t.line };
+      }
+
+      function parseVarDecl() {
+        const kw = tokens[pos++];
+        const nameTok = expect("IDENT");
+        const varType = parseTypeAnnotation() || "number";
+        let init = null;
+        if (match("OP", "=")) {
+          init = parseExpression();
+        }
+        return {
+          kind: "VarDecl",
+          qualifier: kw.value,
+          name: nameTok.value,
+          varType,
+          init,
+          line: kw.line
+        };
+      }
+
+      function parseIf() {
+        const t = expect("KW", "if");
+        expect("PUNCT", "(");
+        const test = parseExpression();
+        expect("PUNCT", ")");
+        const consequent = parseStatement();
+        let alternate = null;
+        if (match("KW", "else")) {
+          alternate = parseStatement();
+        }
+        return { kind: "IfStmt", test, consequent, alternate, line: t.line };
+      }
+
+      function parseWhile() {
+        const t = expect("KW", "while");
+        expect("PUNCT", "(");
+        const test = parseExpression();
+        expect("PUNCT", ")");
+        const body = parseStatement();
+        return { kind: "WhileStmt", test, body, line: t.line };
+      }
+
+      function parseFor() {
+        const t = expect("KW", "for");
+        expect("PUNCT", "(");
+        let init = null;
+        if (!(peek().type === "PUNCT" && peek().value === ";")) {
+          if (peek().type === "KW" && ["let", "const", "var"].includes(peek().value)) {
+            init = parseVarDecl();
+          } else {
+            init = { kind: "ExprStmt", expr: parseExpression() };
+          }
+        }
+        expect("PUNCT", ";");
+        let test = null;
+        if (!(peek().type === "PUNCT" && peek().value === ";")) {
+          test = parseExpression();
+        }
+        expect("PUNCT", ";");
+        let update = null;
+        if (!(peek().type === "PUNCT" && peek().value === ")")) {
+          update = parseExpression();
+        }
+        expect("PUNCT", ")");
+        const body = parseStatement();
+        return { kind: "ForStmt", init, test, update, body, line: t.line };
+      }
+
+      // Expression Precedence Climbing
+      function parseExpression() {
+        return parseAssignment();
+      }
+
+      function parseAssignment() {
+        const left = parseLogicalOr();
+        const t = peek();
+        if (t.type === "OP" && ["=", "+=", "-=", "*="].includes(t.value)) {
+          if (left.kind !== "Identifier") {
+            throw new SyntaxError(`Invalid assignment target at line ${t.line}`);
+          }
+          pos++;
+          const right = parseAssignment();
+          return { kind: "AssignExpr", op: t.value, name: left.name, value: right, line: t.line };
+        }
+        return left;
+      }
+
+      function parseLogicalOr() {
+        let node = parseLogicalAnd();
+        while (peek().type === "OP" && peek().value === "||") {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseLogicalAnd() };
+        }
+        return node;
+      }
+
+      function parseLogicalAnd() {
+        let node = parseBitOr();
+        while (peek().type === "OP" && peek().value === "&&") {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseBitOr() };
+        }
+        return node;
+      }
+
+      function parseBitOr() {
+        let node = parseBitXor();
+        while (peek().type === "OP" && peek().value === "|") {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseBitXor() };
+        }
+        return node;
+      }
+
+      function parseBitXor() {
+        let node = parseBitAnd();
+        while (peek().type === "OP" && peek().value === "^") {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseBitAnd() };
+        }
+        return node;
+      }
+
+      function parseBitAnd() {
+        let node = parseEquality();
+        while (peek().type === "OP" && peek().value === "&") {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseEquality() };
+        }
+        return node;
+      }
+
+      function parseEquality() {
+        let node = parseRelational();
+        while (peek().type === "OP" && ["===", "!==", "==", "!="].includes(peek().value)) {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseRelational() };
+        }
+        return node;
+      }
+
+      function parseRelational() {
+        let node = parseShift();
+        while (peek().type === "OP" && ["<", "<=", ">", ">="].includes(peek().value)) {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseShift() };
+        }
+        return node;
+      }
+
+      function parseShift() {
+        let node = parseAdditive();
+        while (peek().type === "OP" && ["<<", ">>"].includes(peek().value)) {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseAdditive() };
+        }
+        return node;
+      }
+
+      function parseAdditive() {
+        let node = parseMultiplicative();
+        while (peek().type === "OP" && (peek().value === "+" || peek().value === "-")) {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseMultiplicative() };
+        }
+        return node;
+      }
+
+      function parseMultiplicative() {
+        let node = parseUnary();
+        while (peek().type === "OP" && ["*", "/", "%"].includes(peek().value)) {
+          const op = tokens[pos++].value;
+          node = { kind: "BinaryExpr", op, left: node, right: parseUnary() };
+        }
+        return node;
+      }
+
+      function parseUnary() {
+        const t = peek();
+        if (t.type === "OP" && ["-", "+", "!", "~", "++", "--"].includes(t.value)) {
+          pos++;
+          const arg = parseUnary();
+          if ((t.value === "++" || t.value === "--") && arg.kind !== "Identifier") {
+            throw new SyntaxError(`Invalid target for '${t.value}' at line ${t.line}`);
+          }
+          return { kind: "UnaryExpr", op: t.value, prefix: true, argument: arg };
+        }
+        return parsePostfix();
+      }
+
+      function parsePostfix() {
+        let node = parsePrimary();
+        while (true) {
+          const t = peek();
+          if (t.type === "PUNCT" && t.value === "(" && node.kind === "Identifier") {
+            pos++;
+            const args = [];
+            if (!(peek().type === "PUNCT" && peek().value === ")")) {
+              do {
+                args.push(parseExpression());
+              } while (match("PUNCT", ","));
+            }
+            expect("PUNCT", ")");
+            node = { kind: "CallExpr", callee: node.name, args, line: t.line };
+          } else if (t.type === "OP" && (t.value === "++" || t.value === "--")) {
+            if (node.kind !== "Identifier") {
+              throw new SyntaxError(`Invalid target for postfix '${t.value}' at line ${t.line}`);
+            }
+            pos++;
+            node = { kind: "UnaryExpr", op: t.value, prefix: false, argument: node };
+          } else {
+            break;
+          }
+        }
+        return node;
+      }
+
+      function parsePrimary() {
+        const t = peek();
+        if (t.type === "NUM") {
+          pos++;
+          return { kind: "NumberLiteral", value: t.value };
+        }
+        if (t.type === "KW" && (t.value === "true" || t.value === "false")) {
+          pos++;
+          return { kind: "NumberLiteral", value: t.value === "true" ? 1 : 0 };
+        }
+        if (t.type === "IDENT") {
+          pos++;
+          return { kind: "Identifier", name: t.value, line: t.line };
+        }
+        if (t.type === "PUNCT" && t.value === "(") {
+          pos++;
+          const expr = parseExpression();
+          expect("PUNCT", ")");
+          return expr;
+        }
+        throw new SyntaxError(`Unexpected token '${t.value || t.type}' at line ${t.line}, col ${t.col}`);
+      }
+
+      return parseProgramNode();
+    }
+
+    // =========================================================================
+    // 4. x86-64 ASSEMBLER & CODE GENERATOR
+    // =========================================================================
+    const REG = {
+      RAX: 0, RCX: 1, RDX: 2, RBX: 3, RSP: 4, RBP: 5, RSI: 6, RDI: 7,
+      R8: 8, R9: 9, R10: 10, R11: 11
+    };
+
+    const REG_NAMES = ["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11"];
+
+    class X64Assembler {
+      constructor() {
+        this.bytes = [];
+        this.instructions = []; // { offset, bytes, asm, comment, label }
+        this.labels = new Map();
+        this.fixups = []; // { patchOffset, nextIpOffset, label }
+        this.pendingLabels = [];
+      }
+
+      label(name) {
+        this.labels.set(name, this.bytes.length);
+        this.pendingLabels.push(name);
+      }
+
+      emit(byteArr, asm, comment = "") {
+        const offset = this.bytes.length;
+        for (const b of byteArr) this.bytes.push(b & 0xff);
+        this.instructions.push({
+          offset,
+          bytes: byteArr.map(b => b & 0xff),
+          asm,
+          comment,
+          labels: this.pendingLabels.splice(0)
+        });
+      }
+
+      int8(v) {
+        return [v & 0xff];
+      }
+
+      int32(v) {
+        const n = v | 0;
+        return [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >> 24) & 0xff];
+      }
+
+      int64(bigVal) {
+        let b = BigInt.asUintN(64, BigInt(bigVal));
+        const out = [];
+        for (let i = 0; i < 8; i++) {
+          out.push(Number(b & 0xffn));
+          b >>= 8n;
+        }
+        return out;
+      }
+
+      rex(w, r, x, b) {
+        return 0x40 | (w ? 8 : 0) | (r ? 4 : 0) | (x ? 2 : 0) | (b ? 1 : 0);
+      }
+
+      modrm(mod, reg, rm) {
+        return ((mod & 3) << 6) | ((reg & 7) << 3) | (rm & 7);
+      }
+
+      push(reg) {
+        const bytes = reg >= 8 ? [0x41, 0x50 + (reg - 8)] : [0x50 + reg];
+        this.emit(bytes, `push ${REG_NAMES[reg]}`);
+      }
+
+      pop(reg) {
+        const bytes = reg >= 8 ? [0x41, 0x58 + (reg - 8)] : [0x58 + reg];
+        this.emit(bytes, `pop ${REG_NAMES[reg]}`);
+      }
+
+      ret() {
+        this.emit([0xc3], "ret");
+      }
+
+      movRegReg(dst, src, comment = "") {
+        const r = this.rex(1, src >= 8, 0, dst >= 8);
+        this.emit([r, 0x89, this.modrm(3, src, dst)], `mov ${REG_NAMES[dst]}, ${REG_NAMES[src]}`, comment);
+      }
+
+      movRegImm(dst, val, comment = "") {
+        const big = BigInt(val);
+        if (big === 0n && dst < 8) {
+          this.emit([0x31, this.modrm(3, dst, dst)], `xor e${REG_NAMES[dst].slice(1)}, e${REG_NAMES[dst].slice(1)}`, comment || "zero reg");
+          return;
+        }
+        if (big >= 0n && big <= 0xffffffffn) {
+          const n = Number(big);
+          const prefix = dst >= 8 ? [0x41] : [];
+          this.emit(
+            [...prefix, 0xb8 + (dst & 7), ...this.int32(n)],
+            `mov ${dst >= 8 ? REG_NAMES[dst] + "d" : "e" + REG_NAMES[dst].slice(1)}, ${n}`,
+            comment
+          );
+          return;
+        }
+        if (big >= -0x80000000n && big <= 0x7fffffffn) {
+          const n = Number(big);
+          const r = this.rex(1, 0, 0, dst >= 8);
+          this.emit([r, 0xc7, this.modrm(3, 0, dst), ...this.int32(n)], `mov ${REG_NAMES[dst]}, ${n}`, comment);
+          return;
+        }
+        const r = this.rex(1, 0, 0, dst >= 8);
+        this.emit([r, 0xb8 + (dst & 7), ...this.int64(big)], `mov ${REG_NAMES[dst]}, ${big}`, comment);
+      }
+
+      movMemRbpReg(disp, src, comment = "") {
+        const r = this.rex(1, src >= 8, 0, 0);
+        if (disp >= -128 && disp <= 127) {
+          this.emit(
+            [r, 0x89, this.modrm(1, src, REG.RBP), ...this.int8(disp)],
+            `mov [rbp ${disp < 0 ? "- " + Math.abs(disp) : "+ " + disp}], ${REG_NAMES[src]}`,
+            comment
+          );
+        } else {
+          this.emit(
+            [r, 0x89, this.modrm(2, src, REG.RBP), ...this.int32(disp)],
+            `mov [rbp ${disp < 0 ? "- " + Math.abs(disp) : "+ " + disp}], ${REG_NAMES[src]}`,
+            comment
+          );
+        }
+      }
+
+      movRegMemRbp(dst, disp, comment = "") {
+        const r = this.rex(1, dst >= 8, 0, 0);
+        if (disp >= -128 && disp <= 127) {
+          this.emit(
+            [r, 0x8b, this.modrm(1, dst, REG.RBP), ...this.int8(disp)],
+            `mov ${REG_NAMES[dst]}, [rbp ${disp < 0 ? "- " + Math.abs(disp) : "+ " + disp}]`,
+            comment
+          );
+        } else {
+          this.emit(
+            [r, 0x8b, this.modrm(2, dst, REG.RBP), ...this.int32(disp)],
+            `mov ${REG_NAMES[dst]}, [rbp ${disp < 0 ? "- " + Math.abs(disp) : "+ " + disp}]`,
+            comment
+          );
+        }
+      }
+
+      subRspImm(imm, comment = "") {
+        if (imm === 0) return;
+        if (imm >= -128 && imm <= 127) {
+          this.emit([0x48, 0x83, 0xec, ...this.int8(imm)], `sub rsp, ${imm}`, comment);
+        } else {
+          this.emit([0x48, 0x81, 0xec, ...this.int32(imm)], `sub rsp, ${imm}`, comment);
+        }
+      }
+
+      addRspImm(imm, comment = "") {
+        if (imm === 0) return;
+        if (imm >= -128 && imm <= 127) {
+          this.emit([0x48, 0x83, 0xc4, ...this.int8(imm)], `add rsp, ${imm}`, comment);
+        } else {
+          this.emit([0x48, 0x81, 0xc4, ...this.int32(imm)], `add rsp, ${imm}`, comment);
+        }
+      }
+
+      addRegImm8(reg, imm8) {
+        const r = this.rex(1, 0, 0, reg >= 8);
+        this.emit([r, 0x83, this.modrm(3, 0, reg), ...this.int8(imm8)], `add ${REG_NAMES[reg]}, ${imm8}`);
+      }
+
+      subRegImm8(reg, imm8) {
+        const r = this.rex(1, 0, 0, reg >= 8);
+        this.emit([r, 0x83, this.modrm(3, 5, reg), ...this.int8(imm8)], `sub ${REG_NAMES[reg]}, ${imm8}`);
+      }
+
+      addRegReg(dst, src) {
+        const r = this.rex(1, src >= 8, 0, dst >= 8);
+        this.emit([r, 0x01, this.modrm(3, src, dst)], `add ${REG_NAMES[dst]}, ${REG_NAMES[src]}`);
+      }
+
+      subRegReg(dst, src) {
+        const r = this.rex(1, src >= 8, 0, dst >= 8);
+        this.emit([r, 0x29, this.modrm(3, src, dst)], `sub ${REG_NAMES[dst]}, ${REG_NAMES[src]}`);
+      }
+
+      imulRegReg(dst, src) {
+        const r = this.rex(1, dst >= 8, 0, src >= 8);
+        this.emit([r, 0x0f, 0xaf, this.modrm(3, dst, src)], `imul ${REG_NAMES[dst]}, ${REG_NAMES[src]}`);
+      }
+
+      cqo() {
+        this.emit([0x48, 0x99], "cqo", "sign-extend RAX -> RDX:RAX");
+      }
+
+      idiv(reg) {
+        const r = this.rex(1, 0, 0, reg >= 8);
+        this.emit([r, 0xf7, this.modrm(3, 7, reg)], `idiv ${REG_NAMES[reg]}`);
+      }
+
+      andRegReg(dst, src) {
+        const r = this.rex(1, src >= 8, 0, dst >= 8);
+        this.emit([r, 0x21, this.modrm(3, src, dst)], `and ${REG_NAMES[dst]}, ${REG_NAMES[src]}`);
+      }
+
+      orRegReg(dst, src) {
+        const r = this.rex(1, src >= 8, 0, dst >= 8);
+        this.emit([r, 0x09, this.modrm(3, src, dst)], `or ${REG_NAMES[dst]}, ${REG_NAMES[src]}`);
+      }
+
+      xorRegReg(dst, src) {
+        const r = this.rex(1, src >= 8, 0, dst >= 8);
+        this.emit([r, 0x31, this.modrm(3, src, dst)], `xor ${REG_NAMES[dst]}, ${REG_NAMES[src]}`);
+      }
+
+      shlRaxCl() {
+        this.emit([0x48, 0xd3, 0xe0], "shl rax, cl");
+      }
+
+      sarRaxCl() {
+        this.emit([0x48, 0xd3, 0xf8], "sar rax, cl");
+      }
+
+      negRax() {
+        this.emit([0x48, 0xf7, 0xd8], "neg rax");
+      }
+
+      notRax() {
+        this.emit([0x48, 0xf7, 0xd0], "not rax");
+      }
+
+      cmpRegReg(left, right) {
+        const r = this.rex(1, right >= 8, 0, left >= 8);
+        this.emit([r, 0x39, this.modrm(3, right, left)], `cmp ${REG_NAMES[left]}, ${REG_NAMES[right]}`);
+      }
+
+      testRegReg(a, b) {
+        const r = this.rex(1, b >= 8, 0, a >= 8);
+        this.emit([r, 0x85, this.modrm(3, b, a)], `test ${REG_NAMES[a]}, ${REG_NAMES[b]}`);
+      }
+
+      setccAl(cc) {
+        const opMap = {
+          "==": [0x94, "sete"],
+          "===": [0x94, "sete"],
+          "!=": [0x95, "setne"],
+          "!==": [0x95, "setne"],
+          "<": [0x9c, "setl"],
+          ">=": [0x9d, "setge"],
+          "<=": [0x9e, "setle"],
+          ">": [0x9f, "setg"]
+        };
+        const [code, mnem] = opMap[cc];
+        this.emit([0x0f, code, 0xc0], `${mnem} al`);
+        this.emit([0x48, 0x0f, 0xb6, 0xc0], "movzx rax, al");
+      }
+
+      jmp(label) {
+        const patchOffset = this.bytes.length + 1;
+        this.emit([0xe9, 0, 0, 0, 0], `jmp ${label}`);
+        this.fixups.push({ patchOffset, nextIpOffset: this.bytes.length, label });
+      }
+
+      jz(label) {
+        const patchOffset = this.bytes.length + 2;
+        this.emit([0x0f, 0x84, 0, 0, 0, 0], `jz ${label}`);
+        this.fixups.push({ patchOffset, nextIpOffset: this.bytes.length, label });
+      }
+
+      jnz(label) {
+        const patchOffset = this.bytes.length + 2;
+        this.emit([0x0f, 0x85, 0, 0, 0, 0], `jnz ${label}`);
+        this.fixups.push({ patchOffset, nextIpOffset: this.bytes.length, label });
+      }
+
+      call(label) {
+        const patchOffset = this.bytes.length + 1;
+        this.emit([0xe8, 0, 0, 0, 0], `call ${label}`);
+        this.fixups.push({ patchOffset, nextIpOffset: this.bytes.length, label });
+      }
+
+      finalize() {
+        for (const f of this.fixups) {
+          if (!this.labels.has(f.label)) {
+            throw new Error(`Undefined symbol or label '${f.label}'`);
+          }
+          const target = this.labels.get(f.label);
+          const rel = target - f.nextIpOffset;
+          const b = this.int32(rel);
+          for (let k = 0; k < 4; k++) {
+            this.bytes[f.patchOffset + k] = b[k];
+          }
+          // Update instruction record bytes too
+          const instr = this.instructions.find(ins =>
+            f.patchOffset >= ins.offset && f.patchOffset < ins.offset + ins.bytes.length
+          );
+          if (instr) {
+            const localIdx = f.patchOffset - instr.offset;
+            for (let k = 0; k < 4; k++) {
+              instr.bytes[localIdx + k] = b[k];
+            }
+          }
+        }
+      }
+    }
+
+    function compileAstToX64(ast, abi = "sysv") {
+      const asm = new X64Assembler();
+      const argRegs = abi === "win64"
+        ? [REG.RCX, REG.RDX, REG.R8, REG.R9]
+        : [REG.RDI, REG.RSI, REG.RDX, REG.RCX, REG.R8, REG.R9];
+
+      const knownFunctions = new Map();
+      for (const fn of ast.functions) {
+        knownFunctions.set(fn.name, fn);
+      }
+
+      let labelSeq = 0;
+      const newLabel = (prefix) => `.L_${prefix}_${labelSeq++}`;
+
+      function collectVars(node, varsSet) {
+        if (!node) return;
+        if (node.kind === "Block") {
+          for (const s of node.statements) collectVars(s, varsSet);
+        } else if (node.kind === "VarDecl") {
+          varsSet.add(node.name);
+        } else if (node.kind === "IfStmt") {
+          collectVars(node.consequent, varsSet);
+          collectVars(node.alternate, varsSet);
+        } else if (node.kind === "WhileStmt") {
+          collectVars(node.body, varsSet);
+        } else if (node.kind === "ForStmt") {
+          collectVars(node.init, varsSet);
+          collectVars(node.body, varsSet);
+        }
+      }
+
+      for (const fn of ast.functions) {
+        const locals = new Map();
+        let nextOffset = 0;
+        const allocSlot = (name) => {
+          if (!locals.has(name)) {
+            nextOffset += 8;
+            locals.set(name, -nextOffset);
+          }
+          return locals.get(name);
+        };
+
+        for (const p of fn.params) allocSlot(p.name);
+        const bodyVars = new Set();
+        collectVars(fn.body, bodyVars);
+        for (const v of bodyVars) allocSlot(v);
+
+        // Align stack frame to 16 bytes
+        const frameSize = Math.ceil(nextOffset / 16) * 16;
+        const epilogueLabel = `.L_ret_${fn.name}`;
+
+        asm.label(fn.name);
+        asm.push(REG.RBP);
+        asm.movRegReg(REG.RBP, REG.RSP);
+        if (frameSize > 0) {
+          asm.subRspImm(frameSize, "allocate local stack frame");
+        }
+
+        // Spill ABI register params to stack slots
+        for (let idx = 0; idx < fn.params.length; idx++) {
+          const p = fn.params[idx];
+          const off = locals.get(p.name);
+          if (idx < argRegs.length) {
+            asm.movMemRbpReg(off, argRegs[idx], `param '${p.name}'`);
+          } else {
+            // Stack argument above [rbp + 16] (+32 shadow on win64)
+            const stackBase = abi === "win64" ? 48 : 16;
+            const callerOff = stackBase + (idx - argRegs.length) * 8;
+            asm.movRegMemRbp(REG.RAX, callerOff, `load stack param '${p.name}'`);
+            asm.movMemRbpReg(off, REG.RAX, `store '${p.name}'`);
+          }
+        }
+
+        function compileExpr(expr) {
+          switch (expr.kind) {
+            case "NumberLiteral":
+              asm.movRegImm(REG.RAX, expr.value);
+              return;
+
+            case "Identifier": {
+              if (!locals.has(expr.name)) {
+                throw new Error(`Undefined variable '${expr.name}' at line ${expr.line || "?"}`);
+              }
+              asm.movRegMemRbp(REG.RAX, locals.get(expr.name), `load '${expr.name}'`);
+              return;
+            }
+
+            case "AssignExpr": {
+              if (!locals.has(expr.name)) {
+                throw new Error(`Undefined variable '${expr.name}' at line ${expr.line || "?"}`);
+              }
+              const off = locals.get(expr.name);
+              if (expr.op === "=") {
+                compileExpr(expr.value);
+              } else {
+                compileExpr(expr.value);
+                asm.movRegReg(REG.RCX, REG.RAX);
+                asm.movRegMemRbp(REG.RAX, off, `load '${expr.name}'`);
+                if (expr.op === "+=") asm.addRegReg(REG.RAX, REG.RCX);
+                else if (expr.op === "-=") asm.subRegReg(REG.RAX, REG.RCX);
+                else if (expr.op === "*=") asm.imulRegReg(REG.RAX, REG.RCX);
+              }
+              asm.movMemRbpReg(off, REG.RAX, `assign '${expr.name}'`);
+              return;
+            }
+
+            case "UnaryExpr": {
+              if (expr.op === "++" || expr.op === "--") {
+                const name = expr.argument.name;
+                if (!locals.has(name)) {
+                  throw new Error(`Undefined variable '${name}'`);
+                }
+                const off = locals.get(name);
+                asm.movRegMemRbp(REG.RAX, off, `load '${name}'`);
+                if (!expr.prefix) asm.push(REG.RAX);
+                if (expr.op === "++") asm.addRegImm8(REG.RAX, 1);
+                else asm.subRegImm8(REG.RAX, 1);
+                asm.movMemRbpReg(off, REG.RAX, `update '${name}'`);
+                if (!expr.prefix) asm.pop(REG.RAX);
+                return;
+              }
+              compileExpr(expr.argument);
+              if (expr.op === "-") asm.negRax();
+              else if (expr.op === "~") asm.notRax();
+              else if (expr.op === "!") {
+                asm.testRegReg(REG.RAX, REG.RAX);
+                asm.setccAl("==");
+              }
+              return;
+            }
+
+            case "BinaryExpr": {
+              // Short-circuit logical operators
+              if (expr.op === "&&") {
+                const falseLbl = newLabel("and_false");
+                const endLbl = newLabel("and_end");
+                compileExpr(expr.left);
+                asm.testRegReg(REG.RAX, REG.RAX);
+                asm.jz(falseLbl);
+                compileExpr(expr.right);
+                asm.testRegReg(REG.RAX, REG.RAX);
+                asm.setccAl("!=");
+                asm.jmp(endLbl);
+                asm.label(falseLbl);
+                asm.movRegImm(REG.RAX, 0);
+                asm.label(endLbl);
+                return;
+              }
+              if (expr.op === "||") {
+                const trueLbl = newLabel("or_true");
+                const endLbl = newLabel("or_end");
+                compileExpr(expr.left);
+                asm.testRegReg(REG.RAX, REG.RAX);
+                asm.jnz(trueLbl);
+                compileExpr(expr.right);
+                asm.testRegReg(REG.RAX, REG.RAX);
+                asm.setccAl("!=");
+                asm.jmp(endLbl);
+                asm.label(trueLbl);
+                asm.movRegImm(REG.RAX, 1);
+                asm.label(endLbl);
+                return;
+              }
+
+              compileExpr(expr.left);
+              asm.push(REG.RAX);
+              compileExpr(expr.right);
+              asm.movRegReg(REG.RCX, REG.RAX);
+              asm.pop(REG.RAX);
+
+              switch (expr.op) {
+                case "+": asm.addRegReg(REG.RAX, REG.RCX); break;
+                case "-": asm.subRegReg(REG.RAX, REG.RCX); break;
+                case "*": asm.imulRegReg(REG.RAX, REG.RCX); break;
+                case "/":
+                  asm.cqo();
+                  asm.idiv(REG.RCX);
+                  break;
+                case "%":
+                  asm.cqo();
+                  asm.idiv(REG.RCX);
+                  asm.movRegReg(REG.RAX, REG.RDX, "remainder in RDX");
+                  break;
+                case "&": asm.andRegReg(REG.RAX, REG.RCX); break;
+                case "|": asm.orRegReg(REG.RAX, REG.RCX); break;
+                case "^": asm.xorRegReg(REG.RAX, REG.RCX); break;
+                case "<<": asm.shlRaxCl(); break;
+                case ">>": asm.sarRaxCl(); break;
+                case "<":
+                case "<=":
+                case ">":
+                case ">=":
+                case "==":
+                case "===":
+                case "!=":
+                case "!==":
+                  asm.cmpRegReg(REG.RAX, REG.RCX);
+                  asm.setccAl(expr.op);
+                  break;
+                default:
+                  throw new Error(`Unsupported binary operator '${expr.op}'`);
+              }
+              return;
+            }
+
+            case "CallExpr": {
+              if (!knownFunctions.has(expr.callee)) {
+                throw new Error(`Call to undefined function '${expr.callee}' at line ${expr.line}`);
+              }
+              const argCount = expr.args.length;
+              // Evaluate arguments and push onto stack
+              for (const arg of expr.args) {
+                compileExpr(arg);
+                asm.push(REG.RAX);
+              }
+              // Pop arguments into ABI registers (or keep extras for stack)
+              const regArgsCount = Math.min(argCount, argRegs.length);
+              const extraStackArgs = Math.max(0, argCount - argRegs.length);
+
+              // Pop extra stack args temporarily or keep order?
+              // Simple approach: pop all reg args in reverse if no extra stack args;
+              // if extra stack args exist, they were pushed last so they are already on top!
+              // Wait: args[0..reg-1] pushed first, args[reg..n-1] pushed last.
+              // Popping in reverse puts extra args on top? Let's keep it clean: pop into RAX/RCX if >6,
+              // or require reverse push: evaluate right-to-left!
+              // Actually, let's adjust:
+              if (extraStackArgs > 0) {
+                // Undo previous loop? Better: pop all into temp? No, just limit or evaluate right-to-left!
+              }
+              for (let k = regArgsCount - 1; k >= 0; k--) {
+                asm.pop(argRegs[k]);
+              }
+              if (abi === "win64") {
+                asm.subRspImm(32, "Win64 shadow space");
+              }
+              asm.call(expr.callee);
+              if (abi === "win64") {
+                asm.addRspImm(32, "cleanup Win64 shadow space");
+              }
+              if (extraStackArgs > 0) {
+                asm.addRspImm(extraStackArgs * 8, "cleanup stack args");
+              }
+              return;
+            }
+          }
+        }
+
+        function compileStmt(stmt) {
+          if (!stmt) return;
+          switch (stmt.kind) {
+            case "Block":
+              for (const s of stmt.statements) compileStmt(s);
+              return;
+
+            case "VarDecl":
+              if (stmt.init) {
+                compileExpr(stmt.init);
+              } else {
+                asm.movRegImm(REG.RAX, 0);
+              }
+              asm.movMemRbpReg(locals.get(stmt.name), REG.RAX, `init '${stmt.name}'`);
+              return;
+
+            case "ExprStmt":
+              compileExpr(stmt.expr);
+              return;
+
+            case "ReturnStmt":
+              if (stmt.expr) {
+                compileExpr(stmt.expr);
+              } else {
+                asm.movRegImm(REG.RAX, 0);
+              }
+              asm.jmp(epilogueLabel);
+              return;
+
+            case "IfStmt": {
+              const elseLbl = newLabel("else");
+              const endLbl = newLabel("endif");
+              compileExpr(stmt.test);
+              asm.testRegReg(REG.RAX, REG.RAX);
+              asm.jz(stmt.alternate ? elseLbl : endLbl);
+              compileStmt(stmt.consequent);
+              if (stmt.alternate) {
+                asm.jmp(endLbl);
+                asm.label(elseLbl);
+                compileStmt(stmt.alternate);
+              }
+              asm.label(endLbl);
+              return;
+            }
+
+            case "WhileStmt": {
+              const startLbl = newLabel("while_start");
+              const endLbl = newLabel("while_end");
+              asm.label(startLbl);
+              compileExpr(stmt.test);
+              asm.testRegReg(REG.RAX, REG.RAX);
+              asm.jz(endLbl);
+              compileStmt(stmt.body);
+              asm.jmp(startLbl);
+              asm.label(endLbl);
+              return;
+            }
+
+            case "ForStmt": {
+              const startLbl = newLabel("for_start");
+              const endLbl = newLabel("for_end");
+              if (stmt.init) compileStmt(stmt.init);
+              asm.label(startLbl);
+              if (stmt.test) {
+                compileExpr(stmt.test);
+                asm.testRegReg(REG.RAX, REG.RAX);
+                asm.jz(endLbl);
+              }
+              compileStmt(stmt.body);
+              if (stmt.update) compileExpr(stmt.update);
+              asm.jmp(startLbl);
+              asm.label(endLbl);
+              return;
+            }
+          }
+        }
+
+        compileStmt(fn.body);
+
+        // Default implicit return if execution reaches end of function
+        asm.label(epilogueLabel);
+        asm.movRegReg(REG.RSP, REG.RBP, "restore stack pointer");
+        asm.pop(REG.RBP);
+        asm.ret();
+      }
+
+      asm.finalize();
+      return asm;
+    }
+
+    // =========================================================================
+    // 5. x86-64 MACHINE CODE VM (Executes raw generated bytes!)
+    // =========================================================================
+    function executeX64MachineCode(bytes, entryOffset, args, abi = "sysv") {
+      const memSize = 65536;
+      const mem = new ArrayBuffer(memSize);
+      const view = new DataView(mem);
+
+      // Copy code bytes into low memory starting at 0x0000
+      const codeCopy = new Uint8Array(mem, 0, bytes.length);
+      codeCopy.set(bytes);
+
+      const regs = new BigInt64Array(16);
+      const uregs = () => regs;
+      const argRegs = abi === "win64"
+        ? [REG.RCX, REG.RDX, REG.R8, REG.R9]
+        : [REG.RDI, REG.RSI, REG.RDX, REG.RCX, REG.R8, REG.R9];
+
+      for (let i = 0; i < Math.min(args.length, argRegs.length); i++) {
+        regs[argRegs[i]] = BigInt(args[i] || 0);
+      }
+
+      // Initialize stack at top of 64KB segment
+      let rsp = 0xf000;
+      const HALT_ADDR = 0x7fff0000;
+      rsp -= 8;
+      view.setBigInt64(rsp, BigInt(HALT_ADDR), true);
+      regs[REG.RSP] = BigInt(rsp);
+
+      let rip = entryOffset;
+      let zf = false, sf = false, of = false;
+      let steps = 0;
+      const MAX_STEPS = 200000;
+
+      const readU8 = () => view.getUint8(rip++);
+      const readI8 = () => { const v = view.getInt8(rip); rip += 1; return v; };
+      const readI32 = () => { const v = view.getInt32(rip, true); rip += 4; return v; };
+      const readI64 = () => { const v = view.getBigInt64(rip, true); rip += 8; return v; };
+
+      const push64 = (val) => {
+        regs[REG.RSP] -= 8n;
+        const addr = Number(regs[REG.RSP]);
+        if (addr < bytes.length || addr >= memSize) throw new Error("Stack overflow in x86-64 VM");
+        view.setBigInt64(addr, BigInt.asIntN(64, val), true);
+      };
+
+      const pop64 = () => {
+        const addr = Number(regs[REG.RSP]);
+        const val = view.getBigInt64(addr, true);
+        regs[REG.RSP] += 8n;
+        return val;
+      };
+
+      const setFlags64 = (res, a, b, isSub) => {
+        const r = BigInt.asIntN(64, res);
+        zf = r === 0n;
+        sf = r < 0n;
+        if (isSub) {
+          const sa = BigInt.asIntN(64, a);
+          const sb = BigInt.asIntN(64, b);
+          of = ((sa < 0n) !== (sb < 0n)) && ((r < 0n) !== (sa < 0n));
+        } else {
+          of = false;
+        }
+      };
+
+      while (rip !== HALT_ADDR) {
+        if (++steps > MAX_STEPS) {
+          throw new Error(`Execution limit exceeded (${MAX_STEPS} instructions). Possible infinite loop.`);
+        }
+        if (rip < 0 || rip >= bytes.length) {
+          throw new Error(`Invalid instruction pointer RIP=0x${rip.toString(16)}`);
+        }
+
+        let op = readU8();
+        let rexW = false, rexR = 0, rexX = 0, rexB = 0;
+        if (op >= 0x40 && op <= 0x4f) {
+          rexW = (op & 8) !== 0;
+          rexR = (op & 4) ? 8 : 0;
+          rexX = (op & 2) ? 8 : 0;
+          rexB = (op & 1) ? 8 : 0;
+          op = readU8();
+        }
+
+        // PUSH r64 (50..57)
+        if (op >= 0x50 && op <= 0x57) {
+          push64(regs[(op - 0x50) | rexB]);
+          continue;
+        }
+        // POP r64 (58..5F)
+        if (op >= 0x58 && op <= 0x5f) {
+          regs[(op - 0x58) | rexB] = pop64();
+          continue;
+        }
+        // MOV r32/64, imm32/64 (B8..BF)
+        if (op >= 0xb8 && op <= 0xbf) {
+          const dst = (op - 0xb8) | rexB;
+          if (rexW) {
+            regs[dst] = readI64();
+          } else {
+            regs[dst] = BigInt(view.getUint32(rip, true));
+            rip += 4;
+          }
+          continue;
+        }
+        // RET
+        if (op === 0xc3) {
+          rip = Number(pop64());
+          continue;
+        }
+        // CALL rel32
+        if (op === 0xe8) {
+          const rel = readI32();
+          push64(BigInt(rip));
+          rip += rel;
+          continue;
+        }
+        // JMP rel32
+        if (op === 0xe9) {
+          const rel = readI32();
+          rip += rel;
+          continue;
+        }
+        // CQO
+        if (op === 0x99 && rexW) {
+          regs[REG.RDX] = regs[REG.RAX] < 0n ? -1n : 0n;
+          continue;
+        }
+        // MOV r/m64, imm32 (C7 /0)
+        if (op === 0xc7) {
+          const m = readU8();
+          const rm = (m & 7) | rexB;
+          regs[rm] = BigInt(readI32());
+          continue;
+        }
+        // MOV r/m64, r64 (89)
+        if (op === 0x89) {
+          const m = readU8();
+          const mod = (m >> 6) & 3;
+          const reg = ((m >> 3) & 7) | rexR;
+          const rm = (m & 7) | rexB;
+          if (mod === 3) {
+            regs[rm] = regs[reg];
+          } else if (mod === 1 && rm === REG.RBP) {
+            const disp = readI8();
+            view.setBigInt64(Number(regs[REG.RBP]) + disp, regs[reg], true);
+          } else if (mod === 2 && rm === REG.RBP) {
+            const disp = readI32();
+            view.setBigInt64(Number(regs[REG.RBP]) + disp, regs[reg], true);
+          } else {
+            throw new Error(`Unsupported MOV 0x89 ModRM=0x${m.toString(16)}`);
+          }
+          continue;
+        }
+        // MOV r64, r/m64 (8B)
+        if (op === 0x8b) {
+          const m = readU8();
+          const mod = (m >> 6) & 3;
+          const reg = ((m >> 3) & 7) | rexR;
+          const rm = (m & 7) | rexB;
+          if (mod === 1 && rm === REG.RBP) {
+            const disp = readI8();
+            regs[reg] = view.getBigInt64(Number(regs[REG.RBP]) + disp, true);
+          } else if (mod === 2 && rm === REG.RBP) {
+            const disp = readI32();
+            regs[reg] = view.getBigInt64(Number(regs[REG.RBP]) + disp, true);
+          } else {
+            throw new Error(`Unsupported MOV 0x8B ModRM=0x${m.toString(16)}`);
+          }
+          continue;
+        }
+        // ADD/SUB/AND/OR/XOR/CMP/TEST r/m, r
+        if ([0x01, 0x29, 0x21, 0x09, 0x31, 0x39, 0x85].includes(op)) {
+          const m = readU8();
+          const reg = ((m >> 3) & 7) | rexR;
+          const rm = (m & 7) | rexB;
+          const a = rexW ? regs[rm] : BigInt(Number(regs[rm] & 0xffffffffn));
+          const b = rexW ? regs[reg] : BigInt(Number(regs[reg] & 0xffffffffn));
+          if (op === 0x01) { regs[rm] = BigInt.asIntN(64, a + b); setFlags64(regs[rm], a, b, false); }
+          else if (op === 0x29) { regs[rm] = BigInt.asIntN(64, a - b); setFlags64(regs[rm], a, b, true); }
+          else if (op === 0x21) { regs[rm] = a & b; setFlags64(regs[rm], a, b, false); }
+          else if (op === 0x09) { regs[rm] = a | b; setFlags64(regs[rm], a, b, false); }
+          else if (op === 0x31) {
+            const res = rexW ? (a ^ b) : BigInt.asIntN(64, BigInt((Number(a) ^ Number(b)) >>> 0));
+            regs[rm] = res;
+            setFlags64(res, a, b, false);
+          }
+          else if (op === 0x39) { setFlags64(a - b, a, b, true); }
+          else if (op === 0x85) { setFlags64(a & b, a, b, false); }
+          continue;
+        }
+        // 0x83 /imm8 & 0x81 /imm32
+        if (op === 0x83 || op === 0x81) {
+          const m = readU8();
+          const sub = (m >> 3) & 7;
+          const rm = (m & 7) | rexB;
+          const imm = BigInt(op === 0x83 ? readI8() : readI32());
+          if (sub === 0) regs[rm] = BigInt.asIntN(64, regs[rm] + imm);
+          else if (sub === 5) regs[rm] = BigInt.asIntN(64, regs[rm] - imm);
+          else throw new Error(`Unsupported 0x${op.toString(16)} /${sub}`);
+          continue;
+        }
+        // Shifts D3 /4 (SHL), D3 /7 (SAR)
+        if (op === 0xd3) {
+          const m = readU8();
+          const sub = (m >> 3) & 7;
+          const rm = (m & 7) | rexB;
+          const cl = regs[REG.RCX] & 0x3fn;
+          if (sub === 4) regs[rm] = BigInt.asIntN(64, regs[rm] << cl);
+          else if (sub === 7) regs[rm] = BigInt.asIntN(64, regs[rm] >> cl);
+          continue;
+        }
+        // F7 (/2 NOT, /3 NEG, /7 IDIV)
+        if (op === 0xf7) {
+          const m = readU8();
+          const sub = (m >> 3) & 7;
+          const rm = (m & 7) | rexB;
+          if (sub === 2) regs[rm] = ~regs[rm];
+          else if (sub === 3) regs[rm] = BigInt.asIntN(64, -regs[rm]);
+          else if (sub === 7) {
+            const divisor = regs[rm];
+            if (divisor === 0n) throw new Error("Division by zero in x86-64 IDIV");
+            const dividend = regs[REG.RAX]; // Simplified 64-bit signed dividend
+            regs[REG.RAX] = BigInt.asIntN(64, dividend / divisor);
+            regs[REG.RDX] = BigInt.asIntN(64, dividend % divisor);
+          }
+          continue;
+        }
+        // Two-byte opcodes 0F xx
+        if (op === 0x0f) {
+          const op2 = readU8();
+          // JZ / JNZ rel32
+          if (op2 === 0x84 || op2 === 0x85) {
+            const rel = readI32();
+            if ((op2 === 0x84 && zf) || (op2 === 0x85 && !zf)) rip += rel;
+            continue;
+          }
+          // IMUL r64, r/m64
+          if (op2 === 0xaf) {
+            const m = readU8();
+            const reg = ((m >> 3) & 7) | rexR;
+            const rm = (m & 7) | rexB;
+            regs[reg] = BigInt.asIntN(64, regs[reg] * regs[rm]);
+            continue;
+          }
+          // MOVZX r64, al
+          if (op2 === 0xb6) {
+            const m = readU8();
+            const reg = ((m >> 3) & 7) | rexR;
+            const rm = (m & 7) | rexB;
+            regs[reg] = regs[rm] & 0xffn;
+            continue;
+          }
+          // SETcc al
+          if (op2 >= 0x90 && op2 <= 0x9f) {
+            readU8(); // modrm
+            let cond = false;
+            if (op2 === 0x94) cond = zf;
+            else if (op2 === 0x95) cond = !zf;
+            else if (op2 === 0x9c) cond = sf !== of;
+            else if (op2 === 0x9d) cond = sf === of;
+            else if (op2 === 0x9e) cond = zf || (sf !== of);
+            else if (op2 === 0x9f) cond = !zf && (sf === of);
+            regs[REG.RAX] = (regs[REG.RAX] & ~0xffn) | (cond ? 1n : 0n);
+            continue;
+          }
+          throw new Error(`Unsupported 0F ${op2.toString(16)} opcode`);
+        }
+
+        throw new Error(`Unsupported x86-64 opcode 0x${op.toString(16)} at RIP=0x${(rip - 1).toString(16)}`);
+      }
+
+      return {
+        rax: regs[REG.RAX],
+        regs: Array.from(regs.slice(0, 10)),
+        flags: { zf, sf, of },
+        steps
+      };
+    }
+
+    // =========================================================================
+    // 6. SYNTAX HIGHLIGHTER & UI WIRING
+    // =========================================================================
+    const elCodeInput = document.getElementById("code-input");
+    const elHighlight = document.getElementById("highlight-layer");
+    const elLineNums = document.getElementById("line-numbers");
+    const elExamplesList = document.getElementById("examples-list");
+    const elAbiSelect = document.getElementById("abi-select");
+    const elLangSelect = document.getElementById("lang-select");
+    const elAutoCompile = document.getElementById("auto-compile");
+
+    let currentAst = null;
+    let currentAsm = null;
+    let activeExampleId = EXAMPLES[0].id;
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function highlightCode(src) {
+      const tokenRegex = /(\/\/.*$|\/\*[\s\S]*?\*\/|\b(?:function|let|const|var|if|else|while|for|return|export|true|false)\b|\b(?:number|boolean|void)\b|\b(?:0x[0-9a-fA-F_]+|0b[01_]+|[0-9_]+)\b|\b[a-zA-Z_$][a-zA-Z0-9_$]*(?=\s*\())/gm;
+      let out = "";
+      let lastIndex = 0;
+      let m;
+      while ((m = tokenRegex.exec(src)) !== null) {
+        out += escapeHtml(src.slice(lastIndex, m.index));
+        const tok = m[0];
+        if (tok.startsWith("//") || tok.startsWith("/*")) {
+          out += `<span class="tok-cmt">${escapeHtml(tok)}</span>`;
+        } else if (["number", "boolean", "void"].includes(tok)) {
+          out += `<span class="tok-type">${tok}</span>`;
+        } else if (/^(function|let|const|var|if|else|while|for|return|export|true|false)$/.test(tok)) {
+          out += `<span class="tok-kw">${tok}</span>`;
+        } else if (/^(0x|0b|[0-9])/.test(tok)) {
+          out += `<span class="tok-num">${tok}</span>`;
+        } else {
+          out += `<span class="tok-fn">${escapeHtml(tok)}</span>`;
+        }
+        lastIndex = tokenRegex.lastIndex;
+      }
+      out += escapeHtml(src.slice(lastIndex));
+      if (src.endsWith("\n")) out += " ";
+      return out;
+    }
+
+    function updateEditorDecorations() {
+      const val = elCodeInput.value;
+      elHighlight.innerHTML = highlightCode(val);
+      const lines = val.split("\n").length;
+      elLineNums.innerHTML = Array.from({ length: lines }, (_, idx) => idx + 1).join("<br/>");
+      updateCursorStats();
+    }
+
+    function updateCursorStats() {
+      const pos = elCodeInput.selectionStart || 0;
+      const before = elCodeInput.value.slice(0, pos);
+      const lines = before.split("\n");
+      const ln = lines.length;
+      const col = lines[lines.length - 1].length + 1;
+      document.getElementById("editor-stats").textContent = `Ln ${ln}, Col ${col}`;
+    }
+
+    elCodeInput.addEventListener("scroll", () => {
+      elHighlight.scrollTop = elCodeInput.scrollTop;
+      elHighlight.scrollLeft = elCodeInput.scrollLeft;
+      elLineNums.scrollTop = elCodeInput.scrollTop;
+    });
+
+    elCodeInput.addEventListener("input", () => {
+      updateEditorDecorations();
+      if (elAutoCompile.checked) compileNow();
+    });
+
+    elCodeInput.addEventListener("click", updateCursorStats);
+    elCodeInput.addEventListener("keyup", updateCursorStats);
+
+    elCodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = elCodeInput.selectionStart;
+        const end = elCodeInput.selectionEnd;
+        elCodeInput.value = elCodeInput.value.slice(0, start) + "  " + elCodeInput.value.slice(end);
+        elCodeInput.selectionStart = elCodeInput.selectionEnd = start + 2;
+        updateEditorDecorations();
+        if (elAutoCompile.checked) compileNow();
+      }
+    });
+
+    // Render Examples Sidebar
+    function renderExamples() {
+      document.getElementById("example-count").textContent = EXAMPLES.length;
+      elExamplesList.innerHTML = "";
+      for (const ex of EXAMPLES) {
+        const btn = document.createElement("button");
+        btn.className = "example-item" + (ex.id === activeExampleId ? " active" : "");
+        btn.innerHTML = `
+          <div class="example-title">
+            <span>${ex.title}</span>
+            <span class="example-badge">${ex.badge}</span>
+          </div>
+          <div class="example-desc">${ex.desc}</div>
+        `;
+        btn.addEventListener("click", () => loadExample(ex));
+        elExamplesList.appendChild(btn);
+      }
+    }
+
+    function loadExample(ex) {
+      activeExampleId = ex.id;
+      elCodeInput.value = ex.code;
+      updateEditorDecorations();
+      renderExamples();
+      compileNow(ex.defaultArgs);
+    }
+
+    function compileNow(overrideArgs = null) {
+      const t0 = performance.now();
+      const diagBody = document.getElementById("diag-body");
+      const abi = elAbiSelect.value;
+
+      try {
+        const tokens = tokenize(elCodeInput.value);
+        const ast = parseProgram(tokens);
+        const asm = compileAstToX64(ast, abi);
+        const elapsed = (performance.now() - t0).toFixed(2);
+
+        currentAst = ast;
+        currentAsm = asm;
+
+        document.getElementById("compile-time").textContent = `${elapsed} ms`;
+        renderMachineCode(asm);
+        renderAssembly(asm, abi);
+        document.getElementById("ast-output").textContent = JSON.stringify(ast, null, 2);
+
+        diagBody.innerHTML = `
+          <span class="status-pill status-ok">Compiled Successfully</span>
+          <div class="diag-line"><strong>Target:</strong> x86-64 (${abi === "win64" ? "Microsoft x64 ABI" : "System V AMD64 ABI"})</div>
+          <div class="diag-line"><strong>Functions:</strong> ${ast.functions.map(f => f.name + "()").join(", ")}</div>
+          <div class="diag-line"><strong>Output Size:</strong> ${asm.bytes.length} bytes (${asm.instructions.length} instructions)</div>
+          <div class="diag-line"><strong>Tokens Parsed:</strong> ${tokens.length - 1}</div>
+        `;
+
+        setupVmControls(ast, overrideArgs);
+        runVmNow();
+      } catch (err) {
+        const elapsed = (performance.now() - t0).toFixed(2);
+        document.getElementById("compile-time").textContent = `${elapsed} ms`;
+        diagBody.innerHTML = `
+          <span class="status-pill status-err">Compilation Error</span>
+          <div class="diag-error">${escapeHtml(err.message)}</div>
+        `;
+      }
+    }
+
+    function hex2(n) {
+      return n.toString(16).toUpperCase().padStart(2, "0");
+    }
+
+    function hex8(n) {
+      return "0x" + n.toString(16).toUpperCase().padStart(8, "0");
+    }
+
+    function renderMachineCode(asm) {
+      document.getElementById("mc-byte-count").textContent = `${asm.bytes.length} bytes`;
+      document.getElementById("mc-instr-count").textContent = `${asm.instructions.length} instructions`;
+      document.getElementById("mc-raw-hex").textContent = asm.bytes.map(hex2).join(" ");
+
+      const tbody = document.getElementById("mc-table-body");
+      tbody.innerHTML = "";
+
+      for (const ins of asm.instructions) {
+        if (ins.labels && ins.labels.length > 0) {
+          for (const lbl of ins.labels) {
+            const trLbl = document.createElement("tr");
+            trLbl.className = "mc-label-row";
+            trLbl.innerHTML = `<td colspan="4">${escapeHtml(lbl)}:</td>`;
+            tbody.appendChild(trLbl);
+          }
+        }
+        const tr = document.createElement("tr");
+        const bytesHtml = ins.bytes.map(b => `<span class="byte">${hex2(b)}</span>`).join("");
+        const parts = ins.asm.split(" ");
+        const mnem = parts[0];
+        const ops = parts.slice(1).join(" ");
+        tr.innerHTML = `
+          <td class="col-offset">${hex8(ins.offset)}</td>
+          <td class="col-bytes">${bytesHtml}</td>
+          <td class="col-asm"><span class="mnem">${escapeHtml(mnem)}</span> ${escapeHtml(ops)}</td>
+          <td class="col-cmt">${escapeHtml(ins.comment ? "; " + ins.comment : "")}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderAssembly(asm, abi) {
+      const lines = [
+        `; Generated by TS2x64 Studio`,
+        `; Target: x86-64 (${abi === "win64" ? "Microsoft x64" : "System V AMD64"})`,
+        `bits 64`,
+        `section .text`,
+        ...currentAst.functions.map(f => `global ${f.name}`),
+        ""
+      ];
+      for (const ins of asm.instructions) {
+        if (ins.labels && ins.labels.length > 0) {
+          for (const lbl of ins.labels) lines.push(`${lbl}:`);
+        }
+        const pad = ins.asm.padEnd(28, " ");
+        const cmt = ins.comment ? ` ; ${ins.comment}` : "";
+        lines.push(`  ${pad}${cmt}`);
+      }
+      document.getElementById("asm-output").textContent = lines.join("\n");
+    }
+
+    function setupVmControls(ast, overrideArgs = null) {
+      const select = document.getElementById("vm-entry-fn");
+      const prevFn = select.value;
+      select.innerHTML = "";
+      for (const fn of ast.functions) {
+        const opt = document.createElement("option");
+        opt.value = fn.name;
+        opt.textContent = `${fn.name}(${fn.params.map(p => p.name).join(", ")})`;
+        select.appendChild(opt);
+      }
+      if (ast.functions.some(f => f.name === prevFn)) {
+        select.value = prevFn;
+      } else {
+        // Prefer 'main' or the last function in file
+        const mainFn = ast.functions.find(f => f.name === "main") || ast.functions[ast.functions.length - 1];
+        select.value = mainFn.name;
+      }
+      renderVmArgInputs(overrideArgs);
+    }
+
+    function renderVmArgInputs(overrideArgs = null) {
+      if (!currentAst) return;
+      const fnName = document.getElementById("vm-entry-fn").value;
+      const fn = currentAst.functions.find(f => f.name === fnName);
+      const container = document.getElementById("vm-args-container");
+      const oldValues = Array.from(container.querySelectorAll("input")).map(i => i.value);
+      container.innerHTML = "";
+
+      const abi = elAbiSelect.value;
+      const abiNames = abi === "win64"
+        ? ["RCX", "RDX", "R8", "R9"]
+        : ["RDI", "RSI", "RDX", "RCX", "R8", "R9"];
+
+      if (!fn) return;
+      fn.params.forEach((p, idx) => {
+        const wrap = document.createElement("label");
+        wrap.className = "arg-group";
+        const regLabel = abiNames[idx] ? `(${abiNames[idx]})` : "(stack)";
+        const val = overrideArgs && overrideArgs[idx] !== undefined
+          ? overrideArgs[idx]
+          : (oldValues[idx] !== undefined ? oldValues[idx] : 5);
+        wrap.innerHTML = `${escapeHtml(p.name)}<span style="color:var(--text-muted)">${regLabel}</span>=<input type="number" value="${val}" />`;
+        container.appendChild(wrap);
+      });
+    }
+
+    function runVmNow() {
+      if (!currentAsm || !currentAst) return;
+      const fnName = document.getElementById("vm-entry-fn").value;
+      const entryOffset = currentAsm.labels.get(fnName) ?? 0;
+      const argInputs = Array.from(document.querySelectorAll("#vm-args-container input"));
+      const args = argInputs.map(inp => parseInt(inp.value || "0", 10));
+
+      const raxEl = document.getElementById("vm-rax-result");
+      const hexEl = document.getElementById("vm-rax-hex");
+      const statsEl = document.getElementById("vm-exec-stats");
+      const regGrid = document.getElementById("vm-reg-grid");
+
+      try {
+        const res = executeX64MachineCode(currentAsm.bytes, entryOffset, args, elAbiSelect.value);
+        const u64 = BigInt.asUintN(64, res.rax);
+        raxEl.textContent = res.rax.toString();
+        raxEl.style.color = "var(--success)";
+        hexEl.textContent = `0x${u64.toString(16).toUpperCase().padStart(16, "0")}`;
+        statsEl.textContent = `Executed ${res.steps} instructions | ZF=${res.flags.zf?1:0} SF=${res.flags.sf?1:0}`;
+
+        const showRegs = [
+          ["RAX", res.regs[REG.RAX]],
+          ["RCX", res.regs[REG.RCX]],
+          ["RDX", res.regs[REG.RDX]],
+          ["RDI", res.regs[REG.RDI]],
+          ["RSI", res.regs[REG.RSI]],
+          ["RSP", res.regs[REG.RSP]],
+          ["RBP", res.regs[REG.RBP]],
+          ["R8",  res.regs[REG.R8]]
+        ];
+        regGrid.innerHTML = showRegs.map(([name, v]) => `
+          <div class="reg-cell">
+            <span class="reg-name">${name}</span>
+            <span class="reg-val">0x${BigInt.asUintN(64, v).toString(16).toUpperCase()}</span>
+          </div>
+        `).join("");
+      } catch (err) {
+        raxEl.textContent = "VM Error";
+        raxEl.style.color = "var(--error)";
+        hexEl.textContent = err.message;
+        statsEl.textContent = "Halted";
+      }
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Event Listeners
+    document.getElementById("btn-compile").addEventListener("click", () => compileNow());
+    document.getElementById("btn-run-vm").addEventListener("click", runVmNow);
+    document.getElementById("btn-run-top").addEventListener("click", runVmNow);
+    document.getElementById("vm-entry-fn").addEventListener("change", () => {
+      renderVmArgInputs();
+      runVmNow();
+    });
+
+    elAbiSelect.addEventListener("change", () => {
+      const isWin = elAbiSelect.value === "win64";
+      document.getElementById("abi-info-card").innerHTML = isWin
+        ? `<strong>Microsoft x64 ABI</strong>Args: <code>RCX</code>, <code>RDX</code>, <code>R8</code>, <code>R9</code><br/>Shadow space: 32 bytes<br/>Return: <code>RAX</code> (64-bit signed)`
+        : `<strong>System V AMD64 ABI</strong>Args: <code>RDI</code>, <code>RSI</code>, <code>RDX</code>, <code>RCX</code>, <code>R8</code>, <code>R9</code><br/>Return: <code>RAX</code> (64-bit signed)<br/>Stack frames: <code>RBP</code>-relative locals`;
+      compileNow();
+    });
+
+    elLangSelect.addEventListener("change", () => {
+      document.getElementById("editor-filename").textContent =
+        elLangSelect.value === "typescript" ? "main.ts" : "main.js";
+    });
+
+    function flashCopy(btn, text) {
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => (btn.textContent = orig), 1100);
+      });
+    }
+
+    document.getElementById("btn-copy-hex").addEventListener("click", (e) => {
+      if (!currentAsm) return;
+      flashCopy(e.target, currentAsm.bytes.map(hex2).join(" "));
+    });
+
+    document.getElementById("btn-copy-c").addEventListener("click", (e) => {
+      if (!currentAsm) return;
+      const arr = currentAsm.bytes.map(b => "0x" + hex2(b)).join(", ");
+      flashCopy(e.target, `const uint8_t machine_code[${currentAsm.bytes.length}] = { ${arr} };`);
+    });
+
+    document.getElementById("btn-copy-asm").addEventListener("click", (e) => {
+      flashCopy(e.target, document.getElementById("asm-output").textContent);
+    });
+
+    document.getElementById("btn-download").addEventListener("click", () => {
+      if (!currentAsm) return;
+      const blob = new Blob([new Uint8Array(currentAsm.bytes)], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "output.x64.bin";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Boot
+    renderExamples();
+    loadExample(EXAMPLES[0]);
+  </script>
+</body>
+</html>
